@@ -1,0 +1,7 @@
+{
+  "description": "Zephyr, an AI chatbot with real-time information access.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "name": "Zephyr"
+}
