@@ -1,0 +1,719 @@
+<<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zephyr</title>
+    <style>
+        :root {
+            --background-color: #000000;
+            --text-color: #ffffff;
+            --primary-color: #667eea;
+            --user-msg-bg: #2c2c2f;
+            --zephyr-msg-bg: #1a1a1d;
+            --input-bg: #1e1e21;
+            --form-bg: #111111;
+            --border-color: #333333;
+            --suggestion-bg: #2a2a2d;
+            --suggestion-hover-bg: #3a3a3d;
+            --scroll-thumb: #555;
+            --scroll-track: #222;
+            --icon-color: #8e8e93;
+            --send-btn-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --glow-1: #ff00ff;
+            --glow-2: #00ffff;
+        }
+
+        body.light-mode {
+            --background-color: #f0f2f5;
+            --text-color: #1c1e21;
+            --primary-color: #5865f2;
+            --user-msg-bg: #e4e6eb;
+            --zephyr-msg-bg: #ffffff;
+            --input-bg: #ffffff;
+            --form-bg: #f0f2f5;
+            --border-color: #ced0d4;
+            --suggestion-bg: #e4e6eb;
+            --suggestion-hover-bg: #d8dade;
+            --scroll-thumb: #bcc0c4;
+            --scroll-track: #e4e6eb;
+            --icon-color: #606770;
+            --send-btn-gradient: linear-gradient(135deg, #5865f2 0%, #764ba2 100%);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--background-color);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+
+        /* --- Loader --- */
+        #loader {
+            position: fixed;
+            inset: 0;
+            background-color: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: opacity 0.5s ease-out;
+        }
+        #loader.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-container {
+            text-align: center;
+            padding: 2rem;
+        }
+
+        #loader .title {
+            font-size: 6rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        #loader .title span {
+            display: inline-block;
+            opacity: 0;
+            background: linear-gradient(90deg, #ff0000, #00ff00, #0000ff, #ff0000);
+            background-size: 300% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: letterReveal 0.5s ease-out forwards, rgbAnimation 3s linear infinite;
+        }
+
+        #loader .title span:nth-child(1) { animation-delay: 0.1s; }
+        #loader .title span:nth-child(2) { animation-delay: 0.25s; }
+        #loader .title span:nth-child(3) { animation-delay: 0.4s; }
+        #loader .title span:nth-child(4) { animation-delay: 0.55s; }
+        #loader .title span:nth-child(5) { animation-delay: 0.7s; }
+        #loader .title span:nth-child(6) { animation-delay: 0.85s; }
+
+        #loader .subtitle {
+            font-size: 1.8rem;
+            font-weight: 400;
+            color: #b0b0b0;
+            letter-spacing: 0.15em;
+            text-shadow: 0 0 20px rgba(176, 176, 176, 0.5);
+            animation: glow 2s ease-in-out infinite alternate, popUp 0.8s ease-out 1.8s both;
+        }
+
+        @keyframes letterReveal {
+            from {
+                opacity: 0;
+                transform: translateY(-30px) scale(0.5);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes popUp {
+            0% {
+                opacity: 0;
+                transform: scale(0.5) translateY(20px);
+            }
+            60% {
+                transform: scale(1.05) translateY(0);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        @keyframes rgbAnimation {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 300% 50%; }
+        }
+
+        @keyframes glow {
+            from {
+                text-shadow: 0 0 10px rgba(176, 176, 176, 0.3);
+            }
+            to {
+                text-shadow: 0 0 30px rgba(176, 176, 176, 0.9);
+            }
+        }
+
+
+        /* --- Main App --- */
+        #app {
+            height: 100%;
+            opacity: 0;
+            transition: opacity 0.5s ease-in;
+        }
+        #app.visible {
+            opacity: 1;
+        }
+        #chat-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            position: relative;
+        }
+        
+        /* --- Theme Toggle --- */
+        #theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            z-index: 10;
+        }
+        .theme-icon {
+            width: 24px;
+            height: 24px;
+            stroke: var(--text-color);
+            stroke-width: 2;
+        }
+        body:not(.light-mode) .theme-icon.light,
+        body.light-mode .theme-icon.dark {
+            display: none;
+        }
+        
+        /* --- Header --- */
+        header {
+            text-align: center;
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        /* --- Chat History --- */
+        #chat-history {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        /* Scrollbar styles */
+        #chat-history::-webkit-scrollbar {
+            width: 8px;
+        }
+        #chat-history::-webkit-scrollbar-track {
+            background: var(--scroll-track);
+        }
+        #chat-history::-webkit-scrollbar-thumb {
+            background-color: var(--scroll-thumb);
+            border-radius: 4px;
+        }
+
+        /* --- Initial View --- */
+        #initial-view {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            flex-direction: column;
+        }
+        #initial-view .title {
+            font-size: 5.5rem;
+            font-weight: 700;
+            background: linear-gradient(90deg, #ff0000, #00ff00, #0000ff, #ff0000);
+            background-size: 300% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: rgbAnimation 3s linear infinite;
+            margin-bottom: 0.5rem;
+        }
+        #initial-view .subtitle {
+            font-size: 1.25rem;
+            color: #b0b0b0;
+            letter-spacing: 0.1em;
+            margin-bottom: 2rem;
+        }
+        body.light-mode #initial-view .subtitle {
+            color: #606770;
+        }
+        #suggestions {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 80%;
+        }
+        .suggestion-chip {
+            background-color: var(--suggestion-bg);
+            padding: 0.75rem 1.25rem;
+            border-radius: 2rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 0.95rem;
+        }
+        .suggestion-chip:hover {
+            background-color: var(--suggestion-hover-bg);
+        }
+
+        /* --- Messages --- */
+        .message {
+            max-width: 75%;
+            padding: 1rem;
+            border-radius: 1rem;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+        .message.user {
+            background-color: var(--user-msg-bg);
+            align-self: flex-end;
+            border-bottom-right-radius: 0.25rem;
+        }
+        .message.zephyr {
+            background-color: var(--zephyr-msg-bg);
+            align-self: flex-start;
+            border-bottom-left-radius: 0.25rem;
+        }
+        .message.loading {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .message a {
+            color: var(--primary-color);
+            text-decoration: none;
+        }
+        .message a:hover {
+            text-decoration: underline;
+        }
+        .message ul {
+            padding-left: 1.5rem;
+            margin-top: 0.5rem;
+        }
+        .message .user-image-attachment {
+            max-width: 100%;
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        /* Generated Image Styles */
+        .generated-image-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 0.75rem;
+        }
+        .generated-image-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            align-items: center;
+        }
+        .generated-image-item img {
+            width: 100%;
+            height: auto;
+            aspect-ratio: 1 / 1;
+            object-fit: cover;
+            border-radius: 0.5rem;
+            margin: 0;
+        }
+        .caption {
+            font-size: 0.8rem;
+            color: #aaa;
+            margin-top: 0.75rem;
+            width: 100%;
+            text-align: center;
+        }
+        .message .download-btn {
+            display: inline-block;
+            background: var(--primary-color);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-size: 0.9rem;
+            text-decoration: none;
+            transition: background-color 0.2s;
+        }
+        .message .download-btn:hover {
+            opacity: 0.9;
+            text-decoration: none;
+            color: white;
+        }
+
+        /* --- Chat Form --- */
+        #chat-form-container {
+            padding: 1rem;
+            background-color: var(--form-bg);
+            border-top: 1px solid var(--border-color);
+        }
+        #chat-form {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        .chat-input-wrapper {
+            display: flex;
+            align-items: flex-end;
+            gap: 0.75rem;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            padding: 0.5rem;
+            transition: border-color 0.2s;
+        }
+        .chat-input-wrapper:focus-within {
+            border-color: var(--primary-color);
+        }
+
+        #message-input {
+            flex-grow: 1;
+            border: none;
+            background: none;
+            color: var(--text-color);
+            font-size: 1rem;
+            resize: none;
+            padding: 0.75rem;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        #message-input:focus {
+            outline: none;
+        }
+        #message-input::-webkit-scrollbar {
+            width: 6px;
+        }
+        #message-input::-webkit-scrollbar-thumb {
+            background-color: var(--scroll-thumb);
+            border-radius: 3px;
+        }
+        
+        .icon-btn {
+            background: none;
+            border: none;
+            padding: 0.75rem;
+            cursor: pointer;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .icon-btn:hover {
+            background-color: var(--suggestion-bg);
+        }
+        .icon-btn svg {
+            width: 24px;
+            height: 24px;
+            stroke: var(--icon-color);
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .icon-btn.recording svg {
+            stroke: #ff453a;
+        }
+        .icon-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #send-btn {
+            background: var(--send-btn-gradient);
+            padding: 0.75rem;
+        }
+        #send-btn svg {
+            stroke: white;
+        }
+        #send-btn:disabled {
+            background: #555;
+            opacity: 1;
+        }
+        
+        /* Image Preview Styles */
+        #image-preview-container {
+            padding: 0.5rem;
+            position: relative;
+            max-width: 150px;
+            margin-bottom: 0.5rem;
+        }
+        #preview-image {
+            max-width: 100%;
+            border-radius: 0.5rem;
+            border: 1px solid var(--border-color);
+        }
+        #remove-image-btn {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: rgba(0,0,0,0.7);
+            border: none;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            line-height: 1;
+        }
+
+        /* --- Image Gen Modal --- */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+        .modal-overlay:not(.hidden) {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-content {
+            background-color: var(--zephyr-msg-bg);
+            padding: 2rem;
+            border-radius: 1rem;
+            width: 90%;
+            max-width: 500px;
+            position: relative;
+            transform: scale(0.9);
+            transition: transform 0.3s ease;
+        }
+        .modal-overlay:not(.hidden) .modal-content {
+            transform: scale(1);
+        }
+        .modal-content h2 {
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+        #image-gen-form label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+        #image-gen-form textarea, 
+        #image-gen-form select,
+        #image-gen-form input {
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            border: 1px solid var(--border-color);
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            font-size: 1rem;
+            margin-bottom: 1rem;
+        }
+        #image-gen-form textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        .form-row {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .form-row > div {
+            flex: 1;
+        }
+        .form-row input, .form-row select {
+            margin-bottom: 0;
+        }
+        #image-gen-submit-btn {
+            width: 100%;
+            padding: 0.85rem;
+            border: none;
+            border-radius: 0.5rem;
+            background: var(--send-btn-gradient);
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        #image-gen-submit-btn:hover {
+            opacity: 0.9;
+        }
+        .modal-close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: none;
+            border: none;
+            font-size: 2rem;
+            line-height: 1;
+            color: var(--icon-color);
+            cursor: pointer;
+        }
+
+        /* --- Responsive Design --- */
+        @media (max-width: 768px) {
+            #initial-view .title, #loader .title {
+                font-size: 3.5rem;
+            }
+            #initial-view .subtitle, #loader .subtitle {
+                font-size: 1rem;
+            }
+            #suggestions {
+                max-width: 95%;
+            }
+            .message {
+                max-width: 90%;
+            }
+        }
+        @media (max-width: 480px) {
+             #loader .title {
+                font-size: 3rem;
+            }
+
+            #loader .subtitle {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.29.1",
+    "vite": "https://aistudiocdn.com/vite@^7.2.2"
+  }
+}
+</script>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="loading-container">
+            <h1 class="title">
+                <span>Z</span><span>e</span><span>p</span><span>h</span><span>y</span><span>r</span>
+            </h1>
+            <p class="subtitle">by Quantum Coders</p>
+        </div>
+    </div>
+
+    <div id="app">
+        <div id="chat-container">
+            <button id="theme-toggle" title="Toggle theme">
+                <svg class="theme-icon light" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m4.93 19.07 1.41-1.41"></path><path d="m17.66 6.34 1.41-1.41"></path></svg>
+                <svg class="theme-icon dark" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+            </button>
+            <header class="hidden">
+                <h1>Zephyr</h1>
+            </header>
+            <div id="chat-history">
+                <div id="initial-view">
+                    <div>
+                        <h1 class="title">Zephyr</h1>
+                        <p class="subtitle">by Quantum Coders</p>
+                    </div>
+                    <div id="suggestions">
+                        <div class="suggestion-chip">Who are Quantum coders</div>
+                        <div class="suggestion-chip">Generate an image of a futuristic city</div>
+                        <div class="suggestion-chip">What's the latest news in tech?</div>
+                        <div class="suggestion-chip">Tell me a fun fact</div>
+                    </div>
+                </div>
+            </div>
+            <div id="chat-form-container">
+                 <form id="chat-form">
+                    <div id="image-preview-container" class="hidden">
+                        <img id="preview-image" src="" alt="Image preview">
+                        <button type="button" id="remove-image-btn">&times;</button>
+                    </div>
+                    <div class="chat-input-wrapper">
+                        <input type="file" id="image-upload" accept="image/*" class="hidden">
+                        <button type="button" id="upload-btn" class="icon-btn" title="Upload Image">
+                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.59a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                        </button>
+                        <textarea id="message-input" placeholder="Ask Zephyr anything..." rows="1"></textarea>
+                        <button type="button" id="mic-btn" class="icon-btn" title="Use Microphone">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>
+                        </button>
+                        <button type="submit" id="send-btn" class="icon-btn" title="Send">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 2 11 13" /><path d="m22 2-7 20-4-9-9-4 20-7z" /></svg>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Generation Modal -->
+    <div id="image-gen-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <button id="image-gen-close-btn" class="modal-close-btn">&times;</button>
+            <h2>Generate an Image</h2>
+            <form id="image-gen-form">
+                <label for="image-gen-prompt">Prompt</label>
+                <textarea id="image-gen-prompt" rows="3"></textarea>
+
+                <div class="form-row">
+                    <div>
+                        <label for="image-gen-quality">Quality</label>
+                        <select id="image-gen-quality">
+                            <option value="standard">Standard</option>
+                            <option value="enhanced">Enhanced</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="image-gen-size">Size</label>
+                        <select id="image-gen-size">
+                            <option value="regular">Regular</option>
+                            <option value="large">Large (HD)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div>
+                        <label for="image-gen-aspect-ratio">Aspect Ratio</label>
+                        <select id="image-gen-aspect-ratio">
+                            <option value="1:1">Square (1:1)</option>
+                            <option value="16:9">Landscape (16:9)</option>
+                            <option value="9:16">Portrait (9:16)</option>
+                            <option value="4:3">Standard (4:3)</option>
+                            <option value="3:4">Vertical (3:4)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="image-gen-count">Number</label>
+                        <input id="image-gen-count" type="number" value="1" min="1" max="4">
+                    </div>
+                </div>
+
+                <button type="submit" id="image-gen-submit-btn">Generate</button>
+            </form>
+        </div>
+    </div>
+    
+    <script type="module" src="/index.tsx"></script>
+</body>
+</html>
